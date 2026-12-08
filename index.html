@@ -199,15 +199,21 @@
         /* Quick Chips */
         .quick-chips {
             display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px;
-            margin-bottom: 6px; scrollbar-width: none;
+            margin-bottom: 6px; scrollbar-width: none; align-items: center;
         }
         .quick-chips::-webkit-scrollbar { display: none; }
         .chip {
             background: var(--paper); border: 1px solid var(--line); color: var(--muted);
-            padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+            padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
             white-space: nowrap; cursor: pointer; transition: all 0.15s; font-family: inherit;
+            display: inline-flex; align-items: center; gap: 4px;
         }
         .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+        .chip-amt { font-size: 11px; opacity: 0.75; font-weight: 600; }
+        .chip-manage {
+            background: var(--primary-soft); border: 1px dashed var(--primary); color: var(--primary);
+            font-weight: 600;
+        }
 
         .form-grid {
             display: grid; grid-template-columns: 1.1fr 2fr 1.2fr; gap: 10px; margin-bottom: 12px;
@@ -350,6 +356,20 @@
             font-family: inherit; font-size: 13px; resize: none; margin-bottom: 12px;
         }
 
+        /* Quick Chips Manager Modal */
+        .qc-form-grid {
+            display: grid; grid-template-columns: 70px 1fr 110px; gap: 8px; margin-bottom: 10px;
+        }
+        .emoji-picker {
+            display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
+        }
+        .emoji-btn {
+            border: 1px solid var(--line); background: var(--paper); border-radius: 8px;
+            width: 32px; height: 32px; font-size: 16px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .emoji-btn:hover { background: var(--primary-soft); border-color: var(--primary); }
+
         /* Export Options */
         .opt-group { margin-bottom: 14px; }
         .opt-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: block; }
@@ -364,7 +384,7 @@
         /* Preview Checklist */
         .preview-box { background: var(--paper-soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 12px; display: none; }
         .preview-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--muted); flex-wrap: wrap; gap: 6px; }
-        .preview-list { max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+        .preview-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
         .preview-row {
             display: flex; align-items: center; gap: 8px; padding: 8px 10px;
             background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
@@ -408,6 +428,8 @@
         @media (max-width: 720px) {
             .summary { grid-template-columns: 1fr; gap: 8px; }
             .form-grid { grid-template-columns: 1fr; }
+            .qc-form-grid { grid-template-columns: 64px 1fr; }
+            .qc-form-grid .qc-amt-field { grid-column: span 2; }
             .stat-val { font-size: 22px; }
             .group-right { width: 86px; padding: 8px 6px; }
         }
@@ -457,15 +479,8 @@
                     <button type="button" class="btn-import-inline" onclick="openImportModal()">📥 นำเข้าจากข้อความ</button>
                 </div>
 
-                <!-- ปุ่มรายการด่วน -->
-                <div class="quick-chips">
-                    <button type="button" class="chip" onclick="fillQuick('ค่าหอพัก')">🏠 ค่าหอพัก</button>
-                    <button type="button" class="chip" onclick="fillQuick('ค่าไฟ')">⚡ ค่าไฟ</button>
-                    <button type="button" class="chip" onclick="fillQuick('ค่าน้ำ')">💧 ค่าน้ำ</button>
-                    <button type="button" class="chip" onclick="fillQuick('ค่าเน็ต')">📶 ค่าเน็ต</button>
-                    <button type="button" class="chip" onclick="fillQuick('ค่าโทรศัพท์')">📱 ค่าโทรศัพท์</button>
-                    <button type="button" class="chip" onclick="fillQuick('อาหารแมว')">🐱 อาหารแมว</button>
-                </div>
+                <!-- ปุ่มรายการด่วน (เพิ่ม/ลบเองได้) -->
+                <div id="quickChipsContainer" class="quick-chips"></div>
 
                 <div class="form-grid">
                     <label class="field">วันที่ชำระ <input type="date" id="inputDate"></label>
@@ -503,6 +518,57 @@
             <button type="button" class="btn-sel-sub" onclick="selectAllVisible()">เลือกทั้งหมด</button>
             <button type="button" class="btn-sel-sub" onclick="clearSelected()">ล้าง</button>
             <button type="button" id="btnSelExport" class="btn-sel-go" onclick="openExportOptionsModal(true)">📤 ส่งออกที่เลือก</button>
+        </div>
+    </div>
+
+    <!-- Modal จัดการปุ่มทางลัด (เพิ่ม / ลบ / ตั้งยอดประจำ) -->
+    <div id="quickChipsModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3>⚙️ จัดการปุ่มทางลัด</h3>
+                <button class="modal-close" onclick="closeModal('quickChipsModal')">✕</button>
+            </div>
+
+            <div class="section-card">
+                <h4>➕ เพิ่มปุ่มทางลัดใหม่</h4>
+                <p>ใส่ชื่อรายการที่ใช้ประจำ (ใส่จำนวนเงินประจำไว้ด้วยก็ได้ พอกดปุ่มจะกรอกให้ทั้งชื่อและยอดเงิน)</p>
+                <div class="emoji-picker">
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🏠')">🏠</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('⚡')">⚡</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('💧')">💧</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('📶')">📶</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('📱')">📱</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🐱')">🐱</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🚐')">🚐</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🍜')">🍜</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('☕')">☕</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🛍️')">🛍️</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('💳')">💳</button>
+                    <button type="button" class="emoji-btn" onclick="pickEmoji('🏷️')">🏷️</button>
+                </div>
+                <form onsubmit="event.preventDefault(); addQuickChip();">
+                    <div class="qc-form-grid">
+                        <label class="field">ไอคอน
+                            <input type="text" id="qcIcon" value="🏷️" maxlength="4" style="text-align:center;">
+                        </label>
+                        <label class="field">ชื่อปุ่มทางลัด
+                            <input type="text" id="qcName" placeholder="เช่น ค่ารถตู้, ค่าห้อง" required autocomplete="off">
+                        </label>
+                        <label class="field qc-amt-field">ยอดประจำ (ไม่ใส่ก็ได้)
+                            <input type="number" id="qcAmount" placeholder="0" min="0" step="0.01">
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-submit" style="width:100%;">เพิ่มปุ่มทางลัด</button>
+                </form>
+            </div>
+
+            <div class="section-card" style="margin-bottom:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <h4 style="margin:0;">รายการปุ่มทางลัดที่มีอยู่</h4>
+                    <button type="button" class="mini-btn" onclick="resetQuickChips()">↺ คืนค่าเริ่มต้น</button>
+                </div>
+                <div id="qcManageList" class="preview-list"></div>
+            </div>
         </div>
     </div>
 
@@ -614,7 +680,7 @@
 
             <div class="section-card">
                 <h4>1. คัดลอกข้อมูลจากเครื่องนี้</h4>
-                <p>ก๊อปปี้ข้อมูลทุกแท็บเก็บไว้ หรือนำไปวางใน Safari / เครื่องอื่น</p>
+                <p>ก๊อปปี้ข้อมูลทุกแท็บและปุ่มทางลัดเก็บไว้ เพื่อนำไปวางใน Safari หรือเครื่องอื่น</p>
                 <textarea id="backupExportText" class="modal-textarea" style="height: 75px; font-family: monospace; font-size: 11px;" readonly></textarea>
                 <button class="btn-submit" style="width: 100%; background: var(--purple);" onclick="copyBackupData()">📋 คัดลอกข้อมูลทั้งหมด</button>
             </div>
@@ -648,6 +714,15 @@
         const STORAGE_KEY = 'expenseApp_Modern';
         const THEME_KEY = 'expenseApp_Theme';
 
+        const DEFAULT_QUICK_ITEMS = [
+            { icon: '🏠', name: 'ค่าหอพัก', amount: '' },
+            { icon: '⚡', name: 'ค่าไฟ', amount: '' },
+            { icon: '💧', name: 'ค่าน้ำ', amount: '' },
+            { icon: '📶', name: 'ค่าเน็ต', amount: '' },
+            { icon: '📱', name: 'ค่าโทรศัพท์', amount: '' },
+            { icon: '🐱', name: 'อาหารแมว', amount: '' }
+        ];
+
         // Safe Storage Wrapper
         const safeStorage = {
             get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -665,7 +740,8 @@
         if (!appData || !Array.isArray(appData.tabs) || appData.tabs.length === 0) {
             appData = {
                 activeTabId: 'tab-main',
-                tabs: [{ id: 'tab-main', name: 'รายจ่ายทั่วไป', expenses: [] }]
+                tabs: [{ id: 'tab-main', name: 'รายจ่ายทั่วไป', expenses: [] }],
+                quickItems: DEFAULT_QUICK_ITEMS.map(x => ({ ...x }))
             };
         } else {
             appData.tabs.forEach(t => {
@@ -675,6 +751,9 @@
                     if (typeof item.seq !== 'number') item.seq = 0;
                 });
             });
+            if (!Array.isArray(appData.quickItems)) {
+                appData.quickItems = DEFAULT_QUICK_ITEMS.map(x => ({ ...x }));
+            }
         }
         safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
 
@@ -700,6 +779,7 @@
         let currentBlobUrl = null;
         let parsedImportItems = [];
         let parsedBackupTabs = [];
+        let parsedBackupQuickItems = null;
         let pendingCalItems = [];
 
         const formatMoney = val => Number(val || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -717,6 +797,109 @@
             selectedIndices.clear();
             renderUI();
             if (isSelectMode) updateSelectionBar();
+        }
+
+        // ---------- ปุ่มทางลัดแบบเพิ่ม/ลบเองได้ ----------
+        function renderQuickChips() {
+            const container = document.getElementById('quickChipsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            (appData.quickItems || []).forEach((q, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'chip';
+                const amtTag = q.amount ? `<span class="chip-amt">${formatMoney(q.amount)}฿</span>` : '';
+                btn.innerHTML = `${escapeHTML(q.icon || '🏷️')} ${escapeHTML(q.name)} ${amtTag}`;
+                btn.onclick = () => fillQuick(q.name, q.amount);
+                container.appendChild(btn);
+            });
+
+            const manageBtn = document.createElement('button');
+            manageBtn.type = 'button';
+            manageBtn.className = 'chip chip-manage';
+            manageBtn.textContent = '⚙️ เพิ่ม/ลบปุ่มลัด';
+            manageBtn.onclick = openQuickChipsModal;
+            container.appendChild(manageBtn);
+        }
+
+        function fillQuick(name, amount) {
+            document.getElementById('inputName').value = name;
+            const amtInput = document.getElementById('inputAmount');
+            if (amount !== '' && amount !== null && amount !== undefined && !isNaN(Number(amount)) && Number(amount) > 0) {
+                amtInput.value = amount;
+            }
+            amtInput.focus();
+        }
+
+        function openQuickChipsModal() {
+            document.getElementById('qcIcon').value = '🏷️';
+            document.getElementById('qcName').value = '';
+            document.getElementById('qcAmount').value = '';
+            renderQuickChipsManageList();
+            document.getElementById('quickChipsModal').style.display = 'flex';
+        }
+
+        function pickEmoji(em) {
+            document.getElementById('qcIcon').value = em;
+        }
+
+        function renderQuickChipsManageList() {
+            const list = document.getElementById('qcManageList');
+            list.innerHTML = '';
+            const items = appData.quickItems || [];
+            if (items.length === 0) {
+                list.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12px;padding:14px;">ยังไม่มีปุ่มทางลัด เพิ่มใหม่จากด้านบนได้เลยครับ</div>`;
+                return;
+            }
+            items.forEach((q, idx) => {
+                const row = document.createElement('div');
+                row.className = 'preview-row';
+                row.style.cursor = 'default';
+                const amtText = q.amount ? `${formatMoney(q.amount)} ฿` : 'ไม่ระบุยอด';
+                row.innerHTML = `
+                    <span style="font-size:16px;">${escapeHTML(q.icon || '🏷️')}</span>
+                    <span class="preview-name">${escapeHTML(q.name)}</span>
+                    <span class="preview-tag">${amtText}</span>
+                    <button type="button" class="icon-btn del" onclick="deleteQuickChip(${idx})" title="ลบปุ่มนี้">🗑️</button>
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function addQuickChip() {
+            const icon = document.getElementById('qcIcon').value.trim() || '🏷️';
+            const name = document.getElementById('qcName').value.trim();
+            const rawAmt = document.getElementById('qcAmount').value.trim();
+            if (!name) return;
+
+            const amount = rawAmt !== '' && !isNaN(parseFloat(rawAmt)) && parseFloat(rawAmt) > 0
+                ? parseFloat(rawAmt)
+                : '';
+
+            if (!Array.isArray(appData.quickItems)) appData.quickItems = [];
+            appData.quickItems.push({ icon, name, amount });
+            safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
+
+            document.getElementById('qcName').value = '';
+            document.getElementById('qcAmount').value = '';
+            renderQuickChips();
+            renderQuickChipsManageList();
+        }
+
+        function deleteQuickChip(idx) {
+            appData.quickItems.splice(idx, 1);
+            safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
+            renderQuickChips();
+            renderQuickChipsManageList();
+        }
+
+        function resetQuickChips() {
+            if (!confirm('คืนค่าปุ่มทางลัดเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
+            appData.quickItems = DEFAULT_QUICK_ITEMS.map(x => ({ ...x }));
+            safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
+            renderQuickChips();
+            renderQuickChipsManageList();
         }
 
         // Tabs
@@ -747,11 +930,6 @@
         }
 
         // Form
-        function fillQuick(name) {
-            document.getElementById('inputName').value = name;
-            document.getElementById('inputAmount').focus();
-        }
-
         function editItem(index) {
             const item = getActiveTab().expenses[index];
             editingIndex = index;
@@ -1219,6 +1397,7 @@
             document.getElementById('backupExportText').value = JSON.stringify(appData);
             document.getElementById('backupImportText').value = '';
             parsedBackupTabs = [];
+            parsedBackupQuickItems = null;
             renderBackupPreview();
             document.getElementById('backupModal').style.display = 'flex';
         }
@@ -1228,11 +1407,15 @@
         function parseBackupPreview() {
             const raw = document.getElementById('backupImportText').value.trim();
             parsedBackupTabs = [];
+            parsedBackupQuickItems = null;
             if (raw) {
                 try {
                     const parsed = JSON.parse(raw);
                     if (parsed && Array.isArray(parsed.tabs)) {
                         parsedBackupTabs = parsed.tabs.map(t => ({ tabData: t, selected: true }));
+                        if (Array.isArray(parsed.quickItems)) {
+                            parsedBackupQuickItems = parsed.quickItems;
+                        }
                     }
                 } catch {}
             }
@@ -1280,7 +1463,8 @@
                 if (!confirm(`แทนที่ข้อมูลเดิมทั้งหมดด้วย ${chosen.length} หมวดหมู่ที่เลือกใช่หรือไม่?`)) return;
                 appData = {
                     activeTabId: chosen[0].id || ('tab-' + Date.now()),
-                    tabs: chosen.map((t, i) => ({ id: t.id || ('tab-' + Date.now() + '-' + i), name: t.name || 'หมวดหมู่', expenses: normalizeExpenses(t.expenses) }))
+                    tabs: chosen.map((t, i) => ({ id: t.id || ('tab-' + Date.now() + '-' + i), name: t.name || 'หมวดหมู่', expenses: normalizeExpenses(t.expenses) })),
+                    quickItems: parsedBackupQuickItems || appData.quickItems || DEFAULT_QUICK_ITEMS.map(x => ({ ...x }))
                 };
             } else {
                 const existing = new Set(appData.tabs.map(t => t.id));
@@ -1292,6 +1476,15 @@
                     appData.tabs.push({ id, name: t.name || 'หมวดหมู่', expenses: normalizeExpenses(t.expenses) });
                     lastId = id;
                 });
+                if (parsedBackupQuickItems) {
+                    const existingNames = new Set((appData.quickItems || []).map(q => q.name));
+                    parsedBackupQuickItems.forEach(q => {
+                        if (q && q.name && !existingNames.has(q.name)) {
+                            appData.quickItems.push(q);
+                            existingNames.add(q.name);
+                        }
+                    });
+                }
                 appData.activeTabId = lastId;
             }
             exitSelectMode();
@@ -1302,6 +1495,8 @@
 
         // Render UI
         function renderUI(filterSelectedOnly = false) {
+            renderQuickChips();
+
             const header = document.getElementById('tabsHeader');
             header.innerHTML = '';
             appData.tabs.forEach(t => {
