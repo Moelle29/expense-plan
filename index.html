@@ -176,8 +176,9 @@
         .mini-btn {
             border: 1px solid var(--line); background: var(--paper); color: var(--ink);
             border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600;
-            cursor: pointer; font-family: inherit;
+            cursor: pointer; font-family: inherit; transition: opacity 0.15s;
         }
+        .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .mini-btn.danger { color: var(--danger); }
 
         /* Add Form */
@@ -955,6 +956,16 @@
             exitSelectMode();
             saveData();
         }
+        function moveTab(direction) {
+            const idx = appData.tabs.findIndex(t => t.id === appData.activeTabId);
+            if (idx === -1) return;
+            const targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= appData.tabs.length) return;
+            const temp = appData.tabs[idx];
+            appData.tabs[idx] = appData.tabs[targetIdx];
+            appData.tabs[targetIdx] = temp;
+            saveData();
+        }
 
         // Form
         function editItem(index) {
@@ -1541,9 +1552,16 @@
             header.appendChild(addBtn);
 
             const tab = getActiveTab();
+            const activeTabIdx = appData.tabs.findIndex(t => t.id === tab.id);
+            const canMoveLeft = activeTabIdx > 0;
+            const canMoveRight = activeTabIdx > -1 && activeTabIdx < appData.tabs.length - 1;
             document.getElementById('tabControls').innerHTML = `
                 <h3 class="tab-title">📁 ${escapeHTML(tab.name)}${filterSelectedOnly ? ' (เฉพาะที่เลือก)' : ''}</h3>
                 <div class="tab-actions">
+                    ${appData.tabs.length > 1 ? `
+                        <button class="mini-btn" onclick="moveTab(-1)" ${canMoveLeft ? '' : 'disabled'} title="เลื่อนแท็บไปด้านหน้า">◀️</button>
+                        <button class="mini-btn" onclick="moveTab(1)" ${canMoveRight ? '' : 'disabled'} title="เลื่อนแท็บไปด้านหลัง">▶️</button>
+                    ` : ''}
                     <button class="mini-btn" onclick="renameTab()">แก้ไขชื่อ</button>
                     ${appData.tabs.length > 1 ? `<button class="mini-btn danger" onclick="deleteTab()">ลบแท็บ</button>` : ''}
                 </div>
