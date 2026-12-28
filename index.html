@@ -207,23 +207,55 @@
         }
 
         /* Quick Chips */
+        .quick-chips-wrap {
+            margin-bottom: 10px;
+        }
+        .quick-chips-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 8px; margin-bottom: 6px; flex-wrap: wrap;
+        }
+        .quick-chips-label {
+            font-size: 12px; font-weight: 600; color: var(--muted);
+        }
+        .quick-chips-tools {
+            display: flex; gap: 6px; align-items: center;
+        }
+        .chip-tool-btn {
+            background: var(--paper); border: 1px solid var(--line); color: var(--muted);
+            padding: 4px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+            cursor: pointer; font-family: inherit; transition: all 0.15s;
+        }
+        .chip-tool-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+        .chip-tool-btn.manage { border-style: dashed; border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
         .quick-chips {
-            display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px;
-            margin-bottom: 6px; scrollbar-width: none; align-items: center;
+            display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+            scrollbar-width: none; align-items: center; flex-wrap: nowrap;
+        }
+        .quick-chips.expanded {
+            flex-wrap: wrap; overflow-x: visible; padding-bottom: 2px;
         }
         .quick-chips::-webkit-scrollbar { display: none; }
         .chip {
-            background: var(--paper); border: 1px solid var(--line); color: var(--muted);
-            padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
+            background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+            padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
             white-space: nowrap; cursor: pointer; transition: all 0.15s; font-family: inherit;
-            display: inline-flex; align-items: center; gap: 4px;
+            display: inline-flex; align-items: center; gap: 5px;
         }
         .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
-        .chip-amt { font-size: 11px; opacity: 0.75; font-weight: 600; }
-        .chip-manage {
-            background: var(--primary-soft); border: 1px dashed var(--primary); color: var(--primary);
-            font-weight: 600;
+        .chip-amt { font-size: 11px; opacity: 0.78; font-weight: 600; color: var(--primary); }
+
+        .field select {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+            border-radius: 10px; background: var(--paper); color: var(--ink);
+            font-size: 14px; font-family: inherit;
         }
+        .field select:focus { outline: none; border-color: var(--primary); }
+        .edit-tab-row { margin-bottom: 12px; display: none; }
+        .qc-card-editing { border-color: var(--warning) !important; background: var(--warning-soft) !important; }
+        .preview-row.editing-row { border-color: var(--warning); background: var(--warning-soft); }
+        .qc-row-actions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+        .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
         .form-grid {
             display: grid; grid-template-columns: 1.1fr 2fr 1.2fr; gap: 10px; margin-bottom: 12px;
@@ -490,13 +522,28 @@
                     <button type="button" class="btn-import-inline" onclick="openImportModal()">📥 นำเข้าจากข้อความ</button>
                 </div>
 
-                <!-- ปุ่มรายการด่วน (เพิ่ม/ลบเองได้) -->
-                <div id="quickChipsContainer" class="quick-chips"></div>
+                <!-- ปุ่มรายการด่วน (ขยาย/ย่อ และเพิ่ม/แก้ไข/ลบ/เลื่อนลำดับเองได้) -->
+                <div class="quick-chips-wrap">
+                    <div class="quick-chips-bar">
+                        <span class="quick-chips-label">⚡ ปุ่มทางลัด</span>
+                        <div class="quick-chips-tools">
+                            <button type="button" id="btnToggleChipsExpand" class="chip-tool-btn" onclick="toggleChipsExpand()">⬇️ ขยาย</button>
+                            <button type="button" class="chip-tool-btn manage" onclick="openQuickChipsModal()">⚙️ จัดการปุ่มลัด</button>
+                        </div>
+                    </div>
+                    <div id="quickChipsContainer" class="quick-chips"></div>
+                </div>
 
                 <div class="form-grid">
                     <label class="field">วันที่ชำระ <input type="date" id="inputDate"></label>
                     <label class="field">ชื่อรายการ <input type="text" id="inputName" placeholder="เช่น ค่าหอพัก, ค่าไฟ" required autocomplete="off"></label>
                     <label class="field">จำนวนเงิน (บาท) <input type="number" id="inputAmount" placeholder="0" required min="0.01" step="0.01"></label>
+                </div>
+
+                <div id="editTabRow" class="edit-tab-row">
+                    <label class="field">📁 ย้ายไปหมวดหมู่ (แท็บ)
+                        <select id="inputTargetTab"></select>
+                    </label>
                 </div>
 
                 <div class="form-btns">
@@ -540,8 +587,8 @@
                 <button class="modal-close" onclick="closeModal('quickChipsModal')">✕</button>
             </div>
 
-            <div class="section-card">
-                <h4>➕ เพิ่มปุ่มทางลัดใหม่</h4>
+            <div id="qcFormCard" class="section-card">
+                <h4 id="qcFormTitle">➕ เพิ่มปุ่มทางลัดใหม่</h4>
                 <p>ใส่ชื่อรายการที่ใช้ประจำ (ใส่จำนวนเงินประจำไว้ด้วยก็ได้ พอกดปุ่มจะกรอกให้ทั้งชื่อและยอดเงิน)</p>
                 <div class="emoji-picker">
                     <button type="button" class="emoji-btn" onclick="pickEmoji('🏠')">🏠</button>
@@ -557,7 +604,7 @@
                     <button type="button" class="emoji-btn" onclick="pickEmoji('💳')">💳</button>
                     <button type="button" class="emoji-btn" onclick="pickEmoji('🏷️')">🏷️</button>
                 </div>
-                <form onsubmit="event.preventDefault(); addQuickChip();">
+                <form onsubmit="event.preventDefault(); saveQuickChip();">
                     <div class="qc-form-grid">
                         <label class="field">ไอคอน
                             <input type="text" id="qcIcon" value="🏷️" maxlength="4" style="text-align:center;">
@@ -569,7 +616,10 @@
                             <input type="number" id="qcAmount" placeholder="0" min="0" step="0.01">
                         </label>
                     </div>
-                    <button type="submit" class="btn-submit" style="width:100%;">เพิ่มปุ่มทางลัด</button>
+                    <div class="form-btns">
+                        <button type="submit" id="qcSubmitBtn" class="btn-submit">เพิ่มปุ่มทางลัด</button>
+                        <button type="button" id="qcCancelBtn" class="btn-cancel" onclick="cancelEditQuickChip()">ยกเลิก</button>
+                    </div>
                 </form>
             </div>
 
@@ -785,6 +835,8 @@
 
         // State
         let editingIndex = -1;
+        let editingQuickIdx = -1;
+        let isChipsExpanded = safeStorage.get('expenseApp_ChipsExpanded') === '1';
         let currentFilter = 'all';
         let isSelectMode = false;
         let selectedIndices = new Set();
@@ -820,28 +872,43 @@
             }
         }
 
-        // ---------- ปุ่มทางลัดแบบเพิ่ม/ลบเองได้ ----------
+        // ---------- ปุ่มทางลัดแบบขยาย/ย่อ และเพิ่ม/แก้ไข/เลื่อนลำดับ/ลบเองได้ ----------
+        function toggleChipsExpand() {
+            isChipsExpanded = !isChipsExpanded;
+            safeStorage.set('expenseApp_ChipsExpanded', isChipsExpanded ? '1' : '0');
+            applyChipsExpandUI();
+        }
+
+        function applyChipsExpandUI() {
+            const container = document.getElementById('quickChipsContainer');
+            const btn = document.getElementById('btnToggleChipsExpand');
+            if (container) container.classList.toggle('expanded', isChipsExpanded);
+            if (btn) btn.textContent = isChipsExpanded ? '⬆️ ย่อ' : '⬇️ ขยาย';
+        }
+
         function renderQuickChips() {
             const container = document.getElementById('quickChipsContainer');
             if (!container) return;
             container.innerHTML = '';
 
-            (appData.quickItems || []).forEach((q, idx) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'chip';
-                const amtTag = q.amount ? `<span class="chip-amt">${formatMoney(q.amount)}฿</span>` : '';
-                btn.innerHTML = `${escapeHTML(q.icon || '🏷️')} ${escapeHTML(q.name)} ${amtTag}`;
-                btn.onclick = () => fillQuick(q.name, q.amount);
-                container.appendChild(btn);
-            });
-
-            const manageBtn = document.createElement('button');
-            manageBtn.type = 'button';
-            manageBtn.className = 'chip chip-manage';
-            manageBtn.textContent = '⚙️ เพิ่ม/ลบปุ่มลัด';
-            manageBtn.onclick = openQuickChipsModal;
-            container.appendChild(manageBtn);
+            const items = appData.quickItems || [];
+            if (items.length === 0) {
+                const emptyHint = document.createElement('span');
+                emptyHint.style.cssText = 'font-size:12px;color:var(--muted);padding:4px 2px;';
+                emptyHint.textContent = 'ยังไม่มีปุ่มทางลัด กด "⚙️ จัดการปุ่มลัด" เพื่อเพิ่มได้เลยครับ';
+                container.appendChild(emptyHint);
+            } else {
+                items.forEach((q) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'chip';
+                    const amtTag = q.amount ? `<span class="chip-amt">${formatMoney(q.amount)}฿</span>` : '';
+                    btn.innerHTML = `${escapeHTML(q.icon || '🏷️')} ${escapeHTML(q.name)} ${amtTag}`;
+                    btn.onclick = () => fillQuick(q.name, q.amount);
+                    container.appendChild(btn);
+                });
+            }
+            applyChipsExpandUI();
         }
 
         function fillQuick(name, amount) {
@@ -854,9 +921,7 @@
         }
 
         function openQuickChipsModal() {
-            document.getElementById('qcIcon').value = '🏷️';
-            document.getElementById('qcName').value = '';
-            document.getElementById('qcAmount').value = '';
+            cancelEditQuickChip();
             renderQuickChipsManageList();
             document.getElementById('quickChipsModal').style.display = 'flex';
         }
@@ -865,8 +930,45 @@
             document.getElementById('qcIcon').value = em;
         }
 
+        function startEditQuickChip(idx) {
+            const q = (appData.quickItems || [])[idx];
+            if (!q) return;
+            editingQuickIdx = idx;
+            document.getElementById('qcIcon').value = q.icon || '🏷️';
+            document.getElementById('qcName').value = q.name || '';
+            document.getElementById('qcAmount').value = q.amount || '';
+            document.getElementById('qcFormCard').classList.add('qc-card-editing');
+            document.getElementById('qcFormTitle').textContent = '✏️ แก้ไขปุ่มทางลัด';
+            const submitBtn = document.getElementById('qcSubmitBtn');
+            submitBtn.textContent = '💾 บันทึกการแก้ไข';
+            submitBtn.classList.add('edit-mode');
+            document.getElementById('qcCancelBtn').style.display = 'block';
+            renderQuickChipsManageList();
+            document.getElementById('qcName').focus();
+        }
+
+        function cancelEditQuickChip() {
+            editingQuickIdx = -1;
+            document.getElementById('qcIcon').value = '🏷️';
+            document.getElementById('qcName').value = '';
+            document.getElementById('qcAmount').value = '';
+            const card = document.getElementById('qcFormCard');
+            if (card) card.classList.remove('qc-card-editing');
+            const title = document.getElementById('qcFormTitle');
+            if (title) title.textContent = '➕ เพิ่มปุ่มทางลัดใหม่';
+            const submitBtn = document.getElementById('qcSubmitBtn');
+            if (submitBtn) {
+                submitBtn.textContent = 'เพิ่มปุ่มทางลัด';
+                submitBtn.classList.remove('edit-mode');
+            }
+            const cancelBtn = document.getElementById('qcCancelBtn');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+            renderQuickChipsManageList();
+        }
+
         function renderQuickChipsManageList() {
             const list = document.getElementById('qcManageList');
+            if (!list) return;
             list.innerHTML = '';
             const items = appData.quickItems || [];
             if (items.length === 0) {
@@ -875,20 +977,25 @@
             }
             items.forEach((q, idx) => {
                 const row = document.createElement('div');
-                row.className = 'preview-row';
+                row.className = `preview-row ${editingQuickIdx === idx ? 'editing-row' : ''}`;
                 row.style.cursor = 'default';
                 const amtText = q.amount ? `${formatMoney(q.amount)} ฿` : 'ไม่ระบุยอด';
                 row.innerHTML = `
                     <span style="font-size:16px;">${escapeHTML(q.icon || '🏷️')}</span>
                     <span class="preview-name">${escapeHTML(q.name)}</span>
                     <span class="preview-tag">${amtText}</span>
-                    <button type="button" class="icon-btn del" onclick="deleteQuickChip(${idx})" title="ลบปุ่มนี้">🗑️</button>
+                    <div class="qc-row-actions">
+                        <button type="button" class="icon-btn" onclick="moveQuickChip(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="เลื่อนขึ้น">▲</button>
+                        <button type="button" class="icon-btn" onclick="moveQuickChip(${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''} title="เลื่อนลง">▼</button>
+                        <button type="button" class="icon-btn" onclick="startEditQuickChip(${idx})" title="แก้ไขปุ่มนี้">✏️</button>
+                        <button type="button" class="icon-btn del" onclick="deleteQuickChip(${idx})" title="ลบปุ่มนี้">🗑️</button>
+                    </div>
                 `;
                 list.appendChild(row);
             });
         }
 
-        function addQuickChip() {
+        function saveQuickChip() {
             const icon = document.getElementById('qcIcon').value.trim() || '🏷️';
             const name = document.getElementById('qcName').value.trim();
             const rawAmt = document.getElementById('qcAmount').value.trim();
@@ -899,19 +1006,38 @@
                 : '';
 
             if (!Array.isArray(appData.quickItems)) appData.quickItems = [];
-            appData.quickItems.push({ icon, name, amount });
+            if (editingQuickIdx > -1 && appData.quickItems[editingQuickIdx]) {
+                appData.quickItems[editingQuickIdx] = { icon, name, amount };
+            } else {
+                appData.quickItems.push({ icon, name, amount });
+            }
             appData.updatedAt = Date.now();
             safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
             pushToFirebase();
 
-            document.getElementById('qcName').value = '';
-            document.getElementById('qcAmount').value = '';
+            cancelEditQuickChip();
+            renderQuickChips();
+        }
+
+        function moveQuickChip(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= appData.quickItems.length) return;
+            const tmp = appData.quickItems[idx];
+            appData.quickItems[idx] = appData.quickItems[target];
+            appData.quickItems[target] = tmp;
+            if (editingQuickIdx === idx) editingQuickIdx = target;
+            else if (editingQuickIdx === target) editingQuickIdx = idx;
+            appData.updatedAt = Date.now();
+            safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
+            pushToFirebase();
             renderQuickChips();
             renderQuickChipsManageList();
         }
 
         function deleteQuickChip(idx) {
             appData.quickItems.splice(idx, 1);
+            if (editingQuickIdx === idx) cancelEditQuickChip();
+            else if (editingQuickIdx > idx) editingQuickIdx--;
             appData.updatedAt = Date.now();
             safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
             pushToFirebase();
@@ -925,8 +1051,8 @@
             appData.updatedAt = Date.now();
             safeStorage.set(STORAGE_KEY, JSON.stringify(appData));
             pushToFirebase();
+            cancelEditQuickChip();
             renderQuickChips();
-            renderQuickChipsManageList();
         }
 
         // Tabs
@@ -967,9 +1093,11 @@
             saveData();
         }
 
-        // Form
+        // Form (รองรับย้ายรายการข้ามแท็บตอนแก้ไข)
         function editItem(index) {
-            const item = getActiveTab().expenses[index];
+            const tab = getActiveTab();
+            const item = tab.expenses[index];
+            if (!item) return;
             editingIndex = index;
             document.getElementById('inputName').value = item.name;
             document.getElementById('inputAmount').value = item.amount;
@@ -979,6 +1107,18 @@
             } else {
                 document.getElementById('inputDate').value = '';
             }
+
+            const editTabRow = document.getElementById('editTabRow');
+            const targetSelect = document.getElementById('inputTargetTab');
+            if (appData.tabs.length > 1) {
+                targetSelect.innerHTML = appData.tabs
+                    .map(t => `<option value="${escapeHTML(t.id)}" ${t.id === tab.id ? 'selected' : ''}>${escapeHTML(t.name)}</option>`)
+                    .join('');
+                editTabRow.style.display = 'block';
+            } else {
+                editTabRow.style.display = 'none';
+            }
+
             document.getElementById('expenseForm').classList.add('editing');
             document.getElementById('formTitleText').textContent = '✏️ แก้ไขรายการ';
             const btn = document.getElementById('submitBtn');
@@ -993,6 +1133,8 @@
             document.getElementById('expenseForm').reset();
             document.getElementById('expenseForm').classList.remove('editing');
             document.getElementById('formTitleText').textContent = '➕ เพิ่มรายการใหม่';
+            const editTabRow = document.getElementById('editTabRow');
+            if (editTabRow) editTabRow.style.display = 'none';
             const btn = document.getElementById('submitBtn');
             btn.textContent = 'บันทึกรายการ';
             btn.classList.remove('edit-mode');
@@ -1017,11 +1159,26 @@
             const tab = getActiveTab();
             if (editingIndex > -1) {
                 const old = tab.expenses[editingIndex];
-                tab.expenses[editingIndex] = {
+                const updatedItem = {
                     id: old.id || generateUID(),
                     seq: (old.seq || 0) + 1,
                     sortTime, dateLabel, name: nameVal, amount: amountVal, paid: old.paid
                 };
+
+                const targetTabId = document.getElementById('inputTargetTab')?.value;
+                if (targetTabId && targetTabId !== tab.id) {
+                    const destTab = appData.tabs.find(t => t.id === targetTabId);
+                    if (destTab) {
+                        tab.expenses.splice(editingIndex, 1);
+                        if (!Array.isArray(destTab.expenses)) destTab.expenses = [];
+                        destTab.expenses.push(updatedItem);
+                        destTab.expenses.sort((a, b) => (a.sortTime || Infinity) - (b.sortTime || Infinity));
+                    } else {
+                        tab.expenses[editingIndex] = updatedItem;
+                    }
+                } else {
+                    tab.expenses[editingIndex] = updatedItem;
+                }
                 cancelEdit();
             } else {
                 tab.expenses.push({
@@ -1770,7 +1927,17 @@
                 startRealtimeStream();
             }
         });
-        window.addEventListener('online', () => {
+        // แตะพื้นหลังนอกกล่องเพื่อปิด Modal
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) {
+                    if (overlay.id === 'exportImageModal') closeExportImageModal();
+                    else overlay.style.display = 'none';
+                }
+            });
+        });
+
+                window.addEventListener('online', () => {
             pushToFirebase().then(() => pullFromFirebase());
             startRealtimeStream();
         });
